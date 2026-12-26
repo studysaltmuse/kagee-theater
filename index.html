@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>影絵シアター — Kagee Theater</title>
+<meta name="description" content="ランプを動かして影をお題の輪郭に重ねる影絵パズル。全12幕、星を集めて称号を上げよう。">
+<meta name="theme-color" content="#141126">
+<style>
+:root{
+  --bg:#141126; --surface:#1e1938; --surface2:#28204a; --screen:#f3e5c3;
+  --ink:#f2ecdd; --muted:#b9b0d4; --amber:#e8a33d; --on-amber:#2a1a05;
+  --curtain:#b33a2b; --outline:#463b73; --good:#7fd08a; --bad:#f08a7a;
+  --r-s:8px; --r-m:12px; --r-l:16px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  line-height:1.6;touch-action:manipulation}
+h1,h2{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:var(--r-s)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:.06em}
+h1 .en{display:block;font-size:12px;letter-spacing:.34em;color:var(--amber);font-family:inherit}
+.lede{color:var(--muted);max-width:62ch;margin:6px 0 0}
+.title-badge{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-m);
+  padding:10px 16px;text-align:right;font-variant-numeric:tabular-nums}
+.title-badge b{color:var(--amber);font-size:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.stage-frame{background:linear-gradient(180deg,#241c44,#1a1433);border:1px solid var(--outline);
+  border-radius:var(--r-l);padding:14px;box-shadow:0 18px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.4)}
+.curtain{height:26px;border-radius:8px 8px 0 0;
+  background:repeating-linear-gradient(90deg,var(--curtain) 0 26px,#8f2a1f 26px 40px,var(--curtain) 40px 66px)}
+canvas#stage{display:block;width:100%;height:auto;background:var(--screen);border-radius:0 0 8px 8px}
+.stage-meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:12px;font-variant-numeric:tabular-nums}
+.stage-meta .act{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:20px}
+.meter{flex:1;min-width:160px}
+.meter label{font-size:12px;color:var(--muted);display:block}
+.meter .bar{height:10px;background:var(--surface2);border-radius:99px;overflow:hidden;border:1px solid var(--outline)}
+.meter .fill{height:100%;width:0;background:var(--amber);border-radius:99px;transition:width .12s ease-out}
+.panel{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-l);padding:16px}
+.panel h2{font-size:17px;margin-bottom:8px}
+.panel p{color:var(--muted);font-size:14px;margin:0 0 12px}
+.pad{position:relative;height:170px;background:radial-gradient(circle at 50% 50%,#332763,#211a42 75%);
+  border:1px solid var(--outline);border-radius:var(--r-m);touch-action:none;cursor:grab}
+.pad:active{cursor:grabbing}
+.pad .cross{position:absolute;inset:0;background:
+  linear-gradient(90deg,transparent calc(50% - .5px),rgba(242,236,221,.25) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+  linear-gradient(0deg,transparent calc(50% - .5px),rgba(242,236,221,.25) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))}
+.lamp{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+  background:radial-gradient(circle,#ffe9b0 0 30%,var(--amber) 55%,rgba(232,163,61,.15) 78%,transparent);
+  pointer-events:none}
+.pad-hint{font-size:12px;color:var(--muted);margin-top:6px}
+.slider-row{margin-top:14px}
+.slider-row label{display:flex;justify-content:space-between;font-size:14px}
+.slider-row output{font-variant-numeric:tabular-nums;color:var(--amber)}
+input[type=range]{width:100%;height:44px;accent-color:var(--amber)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.btn-primary{background:var(--amber);color:var(--on-amber);border:0;font-weight:700;font-size:16px;padding:10px}
+.btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--outline);padding:10px}
+.btn-ghost:hover,.btn-primary:hover{filter:brightness(1.08)}
+.result{min-height:52px;margin-top:12px;border:1px dashed var(--outline);border-radius:var(--r-m);
+  padding:10px 12px;font-size:14px;color:var(--muted)}
+.result strong{color:var(--ink)}
+.result .stars{color:var(--amber);font-size:20px;letter-spacing:.2em}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.act-btn{background:var(--surface2);color:var(--ink);border:1px solid var(--outline);padding:6px 2px;font-size:13px;line-height:1.35}
+.act-btn[aria-current="true"]{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.act-btn:disabled{opacity:.38;cursor:not-allowed}
+.act-btn .st{display:block;color:var(--amber);font-size:11px;letter-spacing:.15em;min-height:15px}
+.keys{font-size:12px;color:var(--muted);margin-top:12px}
+kbd{background:var(--surface2);border:1px solid var(--outline);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+  background:#0d0a1f;color:var(--ink);border:1px solid var(--amber);border-radius:99px;padding:10px 20px;
+  transition:opacity .25s ease-out,transform .25s ease-out;z-index:5}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.title-badge{text-align:left}}
+@media (prefers-reduced-motion:reduce){.meter .fill,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="en">KAGEE THEATER</span>影絵シアター</h1>
+      <p class="lede">幕の向こうのランプを動かすと、影は反対へ動き、近づけるほど大きくぼやけます。影をお題の点線にぴったり重ねて「幕を下ろす」を押してください。全12幕、星は最大36個。</p>
+    </div>
+    <div class="title-badge" aria-live="polite">称号 <b id="titleName">見習い映写手</b><br><span id="starTotal">★ 0 / 36</span></div>
+  </header>
+
+  <div class="layout">
+    <section class="stage-frame" aria-label="影絵の舞台">
+      <div class="curtain" aria-hidden="true"></div>
+      <canvas id="stage" width="880" height="600" role="img" aria-label="影絵のスクリーン。点線のお題に影を重ねます"></canvas>
+      <div class="stage-meta">
+        <span class="act" id="actName">第一幕</span>
+        <span id="actBest"></span>
+        <div class="meter">
+          <label for="fitBar">重なり具合（目安）</label>
+          <div class="bar" id="fitBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill" id="fitFill"></div></div>
+        </div>
+        <span id="fitPct">0%</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>ランプを動かす</h2>
+      <p>下の盤が幕の裏側です。ランプをドラッグ（または矢印キー）で動かすと、影は反対方向へ動きます。</p>
+      <div class="pad" id="pad" tabindex="0" role="application" aria-label="ランプの位置。矢印キーで動かせます">
+        <div class="cross" aria-hidden="true"></div>
+        <div class="lamp" id="lampDot" aria-hidden="true"></div>
+      </div>
+      <div class="pad-hint">ランプを右へ → 影は左へ。ランプを上へ → 影は下へ。</div>
+      <div class="slider-row">
+        <label for="dist">ランプの近さ <output id="distOut"></output></label>
+        <input type="range" id="dist" min="0" max="100" value="50" aria-describedby="distHint">
+        <div class="pad-hint" id="distHint">近づけるほど影は大きく、輪郭はぼやけます。</div>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" id="judge">幕を下ろす</button>
+        <button class="btn-ghost" id="resetLamp">ランプを戻す</button>
+        <button class="btn-ghost" id="hint">ヒント</button>
+        <button class="btn-ghost" id="savePng">絵を保存</button>
+      </div>
+      <div class="result" id="result" aria-live="polite">影を点線に重ねたら「幕を下ろす」。ぴったりで星3つ、次幕が開きます。</div>
+      <h2 style="margin-top:18px">幕を選ぶ</h2>
+      <div class="acts" id="acts"></div>
+      <p class="keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> ランプ移動（<kbd>Shift</kbd>で大きく）／ <kbd>[</kbd><kbd>]</kbd> 近さ ／ <kbd>Enter</kbd> 幕を下ろす ／ <kbd>P</kbd> 絵を保存</p>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ---------- 影の形（-1..1 の座標系に描く） ---------- */
+function poly(ctx,pts){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();}
+function circ(ctx,x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+function ell(ctx,x,y,rx,ry,rot){ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2);ctx.fill();}
+const SHAPES={
+  cat(c){ell(c,0,.35,.55,.42);circ(c,-.42,-.18,.34);poly(c,[[-.68,-.38],[-.62,-.78],[-.34,-.5]]);poly(c,[[-.28,-.48],[-.1,-.82],[.02,-.42]]);
+    c.beginPath();c.lineWidth=.16;c.lineCap="round";c.moveTo(.5,.55);c.quadraticCurveTo(.95,.5,.85,-.05);c.stroke();},
+  tree(c){poly(c,[[-.12,.9],[.12,.9],[.08,.25],[-.08,.25]]);circ(c,0,-.35,.55);circ(c,-.42,-.05,.36);circ(c,.42,-.05,.36);circ(c,0,.05,.42);},
+  house(c){poly(c,[[-.55,.9],[.55,.9],[.55,.05],[-.55,.05]]);poly(c,[[-.75,.08],[0,-.72],[.75,.08]]);poly(c,[[.3,-.55],[.52,-.55],[.52,-.18],[.3,-.3]]);},
+  boat(c){poly(c,[[-.85,.45],[.85,.45],[.55,.88],[-.55,.88]]);poly(c,[[-.06,.42],[.06,.42],[.06,-.85],[-.06,-.85]]);
+    poly(c,[[.1,-.8],[.1,.35],[.68,.35]]);poly(c,[[-.1,-.62],[-.1,.35],[-.52,.35]]);},
+  bird(c){ell(c,-.05,.15,.55,.34,-.35);circ(c,.48,-.18,.24);poly(c,[[.68,-.24],[.98,-.12],[.66,-.02]]);
+    poly(c,[[-.5,.3],[-.95,.62],[-.78,.12],[-.95,-.05]]);poly(c,[[-.25,-.05],[.25,-.5],[.3,.05]]);},
+  fish(c){ell(c,-.1,0,.62,.36);poly(c,[[.42,0],[.92,-.45],[.92,.45]]);poly(c,[[-.25,-.3],[.05,-.62],[.18,-.28]]);poly(c,[[-.2,.3],[.1,.58],[.2,.26]]);},
+  key(c){c.beginPath();c.arc(-.48,-.3,.34,0,Math.PI*2);c.lineWidth=.2;c.stroke();
+    c.save();c.translate(.05,.18);c.rotate(Math.PI/4);c.fillRect(-.09,-.75,.18,1.5);
+    c.fillRect(.09,.32,.34,.16);c.fillRect(.09,.6,.26,.16);c.restore();},
+  umbrella(c){c.beginPath();c.arc(0,.15,.85,Math.PI,0);c.quadraticCurveTo(.6,-.05,.42,.15);c.quadraticCurveTo(.21,-.05,0,.15);
+    c.quadraticCurveTo(-.21,-.05,-.42,.15);c.quadraticCurveTo(-.6,-.05,-.85,.15);c.closePath();c.fill();
+    c.beginPath();c.lineWidth=.11;c.lineCap="round";c.moveTo(0,-.7);c.lineTo(0,.68);c.quadraticCurveTo(0,.92,.3,.88);c.stroke();},
+  rabbit(c){ell(c,.05,.45,.5,.4);circ(c,-.42,-.05,.3);ell(c,-.58,-.62,.13,.42,-.18);ell(c,-.28,-.66,.13,.44,.12);circ(c,.55,.62,.18);},
+  lighthouse(c){poly(c,[[-.3,.92],[.3,.92],[.2,-.25],[-.2,-.25]]);poly(c,[[-.34,-.25],[.34,-.25],[.34,-.42],[-.34,-.42]]);
+    poly(c,[[-.18,-.42],[.18,-.42],[.18,-.68],[-.18,-.68]]);poly(c,[[-.26,-.68],[.26,-.68],[0,-.95]]);
+    poly(c,[[-.85,.92],[.85,.92],[.6,.72],[-.6,.72]]);},
+  train(c){poly(c,[[-.9,.55],[.35,.55],[.35,-.25],[-.9,-.25]]);poly(c,[[.35,.55],[.9,.55],[.9,.05],[.5,.05],[.35,-.1]]);
+    poly(c,[[-.78,-.25],[-.5,-.25],[-.5,-.55],[-.78,-.55]]);circ(c,-.6,.72,.17);circ(c,-.05,.72,.17);circ(c,.62,.72,.17);},
+  moon(c){c.beginPath();c.arc(-.15,0,.78,Math.PI*.42,Math.PI*1.58);c.quadraticCurveTo(.45,0,-.15,-.72);c.closePath();c.fill();
+    const s=(x,y,r)=>{c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;
+      const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();c.fill();};
+    s(.55,-.5,.3);s(.72,.25,.2);}
+};
+/* 幕: 形・お題の位置(cx,cy は -1..1)・大きさ・許容誤差 */
+const ACTS=[
+  {name:"猫",shape:"cat",cx:.18,cy:.05,s:.62,tol:.30},
+  {name:"木",shape:"tree",cx:-.25,cy:-.08,s:.7,tol:.28},
+  {name:"家",shape:"house",cx:.3,cy:.18,s:.58,tol:.26},
+  {name:"舟",shape:"boat",cx:-.15,cy:.22,s:.66,tol:.25},
+  {name:"鳥",shape:"bird",cx:.35,cy:-.3,s:.55,tol:.24},
+  {name:"魚",shape:"fish",cx:-.35,cy:.3,s:.6,tol:.23},
+  {name:"鍵",shape:"key",cx:.1,cy:-.25,s:.62,tol:.22},
+  {name:"傘",shape:"umbrella",cx:-.3,cy:-.18,s:.64,tol:.21},
+  {name:"うさぎ",shape:"rabbit",cx:.38,cy:.28,s:.52,tol:.20},
+  {name:"灯台",shape:"lighthouse",cx:-.4,cy:.05,s:.68,tol:.19},
+  {name:"汽車",shape:"train",cx:.05,cy:.35,s:.72,tol:.18},
+  {name:"月と星",shape:"moon",cx:.28,cy:-.28,s:.6,tol:.17},
+];
+const KANJI=["一","二","三","四","五","六","七","八","九","十","十一","十二"];
+const TITLES=[[30,"影絵の名人"],[22,"幕の主"],[14,"熟練の映写手"],[7,"一人前の映写手"],[1,"見習い映写手"],[0,"見習い映写手"]];
+
+/* ---------- 状態 ---------- */
+const KEY="kagee-theater-v1";
+let save={stars:Array(ACTS.length).fill(0),unlocked:1,act:0};
+try{
+  const raw=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(raw&&Array.isArray(raw.stars)){
+    save.stars=ACTS.map((_,i)=>{const v=raw.stars[i];return Number.isInteger(v)&&v>=0&&v<=3?v:0;});
+    save.unlocked=Math.min(ACTS.length,Math.max(1,Number.isInteger(raw.unlocked)?raw.unlocked:1));
+    save.act=Math.min(save.unlocked-1,Math.max(0,Number.isInteger(raw.act)?raw.act:0));
+  }
+}catch(e){}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){toast("記録を保存できませんでした");}}
+
+let lamp={x:0,y:0,d:.5}; // x,y:-1..1 d:0..1(近いほど大きい)
+const $=id=>document.getElementById(id);
+const cv=$("stage"),ctx=cv.getContext("2d");
+let toastTimer=0;
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
+
+/* ランプ→影: 位置は反対、近さで拡大 */
+function shadowOf(l){return{cx:-l.x*.72,cy:-l.y*.62,s:.34+l.d*.78,blur:2+l.d*14};}
+function errorOf(act,sh){
+  const dx=sh.cx-act.cx,dy=sh.cy-act.cy,ds=(sh.s-act.s)/act.s;
+  return Math.sqrt(dx*dx+dy*dy+ds*ds*.55);
+}
+function fitOf(act,sh){return Math.max(0,Math.min(1,1-errorOf(act,sh)/(act.tol*2.6)));}
+function starsOf(act,sh){const e=errorOf(act,sh);
+  return e<=act.tol*.42?3:e<=act.tol*.75?2:e<=act.tol?1:0;}
+
+/* ---------- 描画 ---------- */
+function drawShape(shape,cx,cy,s,style,blur,dashed){
+  const W=cv.width,H=cv.height,unit=Math.min(W,H)*.42*s;
+  ctx.save();
+  ctx.translate(W/2+cx*W*.36,H/2+cy*H*.36);
+  ctx.scale(unit,unit);
+  ctx.fillStyle=style;ctx.strokeStyle=style;
+  if(blur){ctx.shadowColor=style;ctx.shadowBlur=blur;}
+  if(dashed){ctx.setLineDash([.05,.04]);ctx.lineWidth=.028;}
+  SHAPES[shape](ctx);
+  if(dashed){ /* 輪郭だけ見せるため、塗りを消して線でなぞり直す簡易表現として半透明の塗りを残す */ }
+  ctx.restore();
+}
+function draw(){
+  const W=cv.width,H=cv.height,act=ACTS[save.act],sh=shadowOf(lamp);
+  /* スクリーン: ランプの位置で明るさの中心が寄る */
+  const gx=W/2+lamp.x*W*.22,gy=H/2+lamp.y*H*.2;
+  const g=ctx.createRadialGradient(gx,gy,60,gx,gy,W*.75);
+  g.addColorStop(0,"#f8ecc9");g.addColorStop(.55,"#f0deb2");g.addColorStop(1,"#dfc48d");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  /* お題の点線（半透明の朱） */
+  drawShape(act.shape,act.cx,act.cy,act.s,"rgba(179,58,43,.34)",0,true);
+  /* 影 */
+  drawShape(act.shape,sh.cx,sh.cy,sh.s,"rgba(36,26,54,.88)",sh.blur,false);
+  /* 目安メーター */
+  const fit=fitOf(act,sh),pct=Math.round(fit*100);
+  $("fitFill").style.width=pct+"%";
+  $("fitPct").textContent=pct+"%";
+  $("fitBar").setAttribute("aria-valuenow",String(pct));
+  /* ランプ盤 */
+  const pad=$("pad"),dot=$("lampDot");
+  dot.style.left=((lamp.x+1)/2*100)+"%";
+  dot.style.top=((lamp.y+1)/2*100)+"%";
+  $("dist").value=Math.round(lamp.d*100);
+  $("distOut").textContent=lamp.d<.33?"遠い（小さい影）":lamp.d<.66?"中くらい":"近い（大きい影）";
+}
+function renderActs(){
+  const box=$("acts");box.innerHTML="";
+  ACTS.forEach((a,i)=>{
+    const b=document.createElement("button");
+    b.className="act-btn";b.disabled=i>=save.unlocked;
+    b.setAttribute("aria-current",i===save.act?"true":"false");
+    b.setAttribute("aria-label",`第${KANJI[i]}幕 ${a.name}${i>=save.unlocked?"（未解放）":""}`);
+    b.innerHTML=`${i+1}. ${a.name}<span class="st">${"★".repeat(save.stars[i])}${"☆".repeat(3-save.stars[i])}</span>`;
+    b.addEventListener("click",()=>{save.act=i;persist();syncAct();});
+    box.appendChild(b);
+  });
+  const total=save.stars.reduce((a,b)=>a+b,0);
+  $("starTotal").textContent=`★ ${total} / ${ACTS.length*3}`;
+  $("titleName").textContent=TITLES.find(t=>total>=t[0])[1];
+}
+function syncAct(){
+  const a=ACTS[save.act];
+  $("actName").textContent=`第${KANJI[save.act]}幕「${a.name}」`;
+  $("actBest").textContent=save.stars[save.act]?`自己ベスト ${"★".repeat(save.stars[save.act])}`:"まだ星なし";
+  renderActs();draw();
+}
+
+/* ---------- 操作 ---------- */
+function setLamp(x,y,d){
+  lamp.x=Math.max(-1,Math.min(1,x));
+  lamp.y=Math.max(-1,Math.min(1,y));
+  if(d!==undefined)lamp.d=Math.max(0,Math.min(1,d));
+  draw();
+}
+const pad=$("pad");let dragging=false;
+function padToLamp(e){
+  const r=pad.getBoundingClientRect();
+  setLamp(((e.clientX-r.left)/r.width)*2-1,((e.clientY-r.top)/r.height)*2-1);
+}
+pad.addEventListener("pointerdown",e=>{dragging=true;pad.setPointerCapture(e.pointerId);padToLamp(e);});
+pad.addEventListener("pointermove",e=>{if(dragging)padToLamp(e);});
+pad.addEventListener("pointerup",()=>dragging=false);
+pad.addEventListener("pointercancel",()=>dragging=false);
+$("dist").addEventListener("input",e=>setLamp(lamp.x,lamp.y,e.target.value/100));
+$("resetLamp").addEventListener("click",()=>{setLamp(0,0,.5);$("result").textContent="ランプを真ん中に戻しました。";});
+$("hint").addEventListener("click",()=>{
+  const a=ACTS[save.act],sh=shadowOf(lamp);
+  const dx=a.cx-sh.cx,dy=a.cy-sh.cy,ds=a.s-sh.s,parts=[];
+  if(Math.abs(dx)>.07)parts.push(dx>0?"影を右へ（ランプを左へ）":"影を左へ（ランプを右へ）");
+  if(Math.abs(dy)>.07)parts.push(dy>0?"影を下へ（ランプを上へ）":"影を上へ（ランプを下へ）");
+  if(Math.abs(ds)>.06)parts.push(ds>0?"影を大きく（ランプを近づける）":"影を小さく（ランプを遠ざける）");
+  $("result").innerHTML=parts.length?`<strong>ヒント:</strong> ${parts.join("、")}。`:"<strong>ヒント:</strong> ほぼ重なっています。幕を下ろしてみましょう。";
+});
+$("judge").addEventListener("click",judge);
+function judge(){
+  const a=ACTS[save.act],sh=shadowOf(lamp),st=starsOf(a,sh),fit=Math.round(fitOf(a,sh)*100);
+  if(st===0){
+    $("result").innerHTML=`<strong>まだ重なっていません</strong>（重なり ${fit}%）。ヒントボタンで方向を確かめて、もう一度。`;
+    return;
+  }
+  const isNewBest=st>save.stars[save.act];
+  if(isNewBest)save.stars[save.act]=st;
+  const wasLast=save.act===ACTS.length-1;
+  if(save.act+1<ACTS.length)save.unlocked=Math.max(save.unlocked,save.act+2);
+  persist();
+  $("result").innerHTML=`<span class="stars">${"★".repeat(st)}${"☆".repeat(3-st)}</span><br>`+
+    `<strong>第${KANJI[save.act]}幕「${a.name}」成功</strong>（重なり ${fit}%）`+
+    (isNewBest?"・自己ベスト更新":"")+
+    (wasLast?"。全幕制覇です。星を増やして名人を目指しましょう。":"。次の幕が開きました。");
+  toast(`第${KANJI[save.act]}幕 成功 ${"★".repeat(st)}`);
+  syncAct();
+  if(!wasLast){save.act+=1;persist();setTimeout(syncAct,900);}
+}
+$("savePng").addEventListener("click",savePng);
+function savePng(){
+  const a=ACTS[save.act];
+  const out=document.createElement("canvas");out.width=1200;out.height=860;
+  const o=out.getContext("2d");
+  o.fillStyle="#141126";o.fillRect(0,0,1200,860);
+  o.fillStyle="#b33a2b";o.fillRect(60,50,1080,44);
+  o.drawImage(cv,60,94,1080,660);
+  o.fillStyle="#f2ecdd";o.font="34px 'Hiragino Mincho ProN','Yu Mincho',serif";
+  o.fillText(`影絵シアター 第${KANJI[save.act]}幕「${a.name}」`,60,812);
+  o.font="24px sans-serif";o.fillStyle="#b9b0d4";
+  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  o.fillText(ds,1020,812);
+  const link=document.createElement("a");
+  link.download=`kagee-${save.act+1}-${ds}.png`;
+  link.href=out.toDataURL("image/png");link.click();
+  toast("絵を保存しました");
+}
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea,select")&&e.key!=="Enter")return;
+  const step=e.shiftKey?.09:.03;
+  if(e.key==="ArrowLeft"){setLamp(lamp.x-step,lamp.y);e.preventDefault();}
+  else if(e.key==="ArrowRight"){setLamp(lamp.x+step,lamp.y);e.preventDefault();}
+  else if(e.key==="ArrowUp"){setLamp(lamp.x,lamp.y-step);e.preventDefault();}
+  else if(e.key==="ArrowDown"){setLamp(lamp.x,lamp.y+step);e.preventDefault();}
+  else if(e.key==="["){setLamp(lamp.x,lamp.y,lamp.d-.04);}
+  else if(e.key==="]"){setLamp(lamp.x,lamp.y,lamp.d+.04);}
+  else if(e.key==="Enter"&&document.activeElement===pad){judge();}
+  else if(e.key==="p"||e.key==="P"){savePng();}
+});
+syncAct();
+</script>
+</body>
+</html>
